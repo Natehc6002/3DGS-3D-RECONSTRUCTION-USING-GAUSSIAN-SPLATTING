@@ -185,6 +185,14 @@ class MainWindow(QMainWindow):
             return self._brush_executable
         local = Path(__file__).resolve().parents[1] / "tools" / "Brush" / "brush_app.exe"
         return str(local) if local.is_file() else ""
+
+    def _default_colmap(self) -> str:
+        saved = self.settings.value("colmap/executable", "", type=str)
+        if saved and Path(saved).is_file():
+            return saved
+        local_dir = Path(__file__).resolve().parents[1] / "tools" / "COLMAP"
+        local = next(local_dir.rglob("colmap.exe"), None) if local_dir.is_dir() else None
+        return str(local) if local else ""
     
     def _run_brush_training(self) -> None:
         if self.projects.current_project is None:
@@ -651,7 +659,7 @@ class MainWindow(QMainWindow):
         if self.processes.is_running:
             QMessageBox.information(self, "Process running", "Wait for the current process to finish first.")
             return
-        colmap = self.settings.value("colmap/executable", "", type=str)
+        colmap = self._default_colmap()
         if not colmap or not Path(colmap).is_file():
             colmap, _ = QFileDialog.getOpenFileName(
                 self, "Choose COLMAP executable", "", "Applications (colmap.exe);;All files (*)"

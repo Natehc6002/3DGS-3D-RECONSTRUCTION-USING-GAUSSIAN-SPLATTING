@@ -12,8 +12,10 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python tools\setup_brush.py
+python tools\setup_colmap.py
 python app.py
 ```
+`setup_colmap.py` downloads the CUDA build of COLMAP 4.2.1 (about 415 MB) into `tools\COLMAP\`. No NVIDIA GPU? Run `python tools\setup_colmap.py --variant nocuda` instead (smaller, CPU only). Studio finds both Brush and COLMAP in `tools\` automatically.
 
 ## Backend setup
 
@@ -39,7 +41,7 @@ The Brush integration uses the backend runner so the GUI can show checkpoint pro
 
 1. In 3DGS Studio, create or open a project.
 2. Import your images and check them.
-3. Configure COLMAP and Brush using [backend/SETUP.md](backend/SETUP.md).
+3. Run `python tools\setup_brush.py` and `python tools\setup_colmap.py` once if you have not already. For other versions or manual paths, see [backend/SETUP.md](backend/SETUP.md).
 4. Run COLMAP to prepare the dataset.
-5. Choose **Train with Brush + viewer**, select `brush_app.exe`, and use the prepared dataset when prompted.
+5. Choose **Train with Brush + viewer** and use the prepared dataset when prompted.
 6. The final PLY scene is saved in the project’s `scenes/original/` folder.
