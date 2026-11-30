@@ -11,6 +11,7 @@ Use Python 3.11 from the project virtual environment:
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+python tools\setup_brush.py
 python app.py
 ```
 
