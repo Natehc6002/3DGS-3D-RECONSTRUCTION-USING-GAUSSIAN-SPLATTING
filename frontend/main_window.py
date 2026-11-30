@@ -180,6 +180,12 @@ class MainWindow(QMainWindow):
         self._refresh_scene_count()
         self.stack.setCurrentWidget(self.workspace)
 
+    def _default_brush(self) -> str:
+        if self._brush_executable and Path(self._brush_executable).is_file():
+            return self._brush_executable
+        local = Path(__file__).resolve().parents[1] / "tools" / "Brush" / "brush_app.exe"
+        return str(local) if local.is_file() else ""
+    
     def _run_brush_training(self) -> None:
         if self.projects.current_project is None:
             QMessageBox.information(self, "Open a project", "Create or open a project before starting Brush.")
@@ -187,11 +193,13 @@ class MainWindow(QMainWindow):
         if self.processes.is_running:
             QMessageBox.information(self, "Process running", "Stop the current process before starting Brush.")
             return
-        brush, _ = QFileDialog.getOpenFileName(
-            self, "Choose Brush executable", "", "Applications (*.exe);;All files (*)"
-        )
+        brush = self._default_brush()
         if not brush:
-            return
+            brush, _ = QFileDialog.getOpenFileName(
+                self, "Choose Brush executable", "", "Applications (*.exe);;All files (*)"
+            )
+            if not brush:
+                return
         self._brush_executable = brush
         self.settings.setValue("brush/executable", brush)
         dataset = QFileDialog.getExistingDirectory(self, "Choose COLMAP undistorted dataset")
@@ -374,15 +382,15 @@ class MainWindow(QMainWindow):
         if not accepted:
             return
         scene = str(next(record.path for record, option in zip(scenes, options) if option == selected))
-        brush = self._brush_executable
-        if not brush or not Path(brush).is_file():
+        brush = self._default_brush()
+        if not brush:
             brush, _ = QFileDialog.getOpenFileName(
                 self, "Choose Brush executable", "", "Applications (*.exe);;All files (*)"
             )
             if not brush:
                 return
-            self._brush_executable = brush
-            self.settings.setValue("brush/executable", brush)
+        self._brush_executable = brush
+        self.settings.setValue("brush/executable", brush)
         self._active_task = "viewer"
         self.workspace.append_output(f"Opening scene in Brush: {scene}\n")
         try:
