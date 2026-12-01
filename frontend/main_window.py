@@ -122,6 +122,7 @@ class MainWindow(QMainWindow):
         self.workspace.brush_training_requested.connect(self._run_brush_training)
         self.workspace.open_scene_requested.connect(self._open_scene_in_brush)
         self.workspace.import_images_requested.connect(self._import_images)
+        self.workspace.import_video_requested.connect(self._import_video)
         self.workspace.prepare_images_requested.connect(self._run_preprocessing)
         self.workspace.colmap_requested.connect(self._run_colmap)
         self.workspace.inspect_scene_requested.connect(self._inspect_scene)
@@ -630,6 +631,46 @@ class MainWindow(QMainWindow):
             summary += f" Skipped {len(skipped)} existing file(s) to avoid overwriting."
         self.workspace.append_output(summary + "\n")
         self.workspace.set_latest_update(summary)
+
+    def _import_video(self) -> None:
+        project = self.projects.current_project
+        if project is None:
+            QMessageBox.information(self, "Open a project", "Open a project before importing a video.")
+            return
+        if self.processes.is_running:
+            QMessageBox.information(self, "Process running", "Wait for the current process to finish first.")
+            return
+        images = project / "input" / "images"
+        image_exts = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}
+        if images.is_dir() and any(p.suffix.lower() in image_exts for p in images.iterdir()):
+            QMessageBox.information(
+                self, "Images already present",
+                f"{images} already has images.\nMove or delete them first, then import the video.",
+            )
+            return
+        video, _ = QFileDialog.getOpenFileName(
+            self, "Choose source video", "",
+            "Video (*.mp4 *.mov *.avi *.mkv *.m4v *.webm);;All files (*)",
+        )
+        if not video:
+            return
+        fps, ok = QInputDialog.getDouble(
+            self, "Frame rate", "Frames to keep per second of video:", 2.0, 0.1, 30.0, 1,
+        )
+        if not ok:
+            return
+        self._active_task = "preprocessing"
+        self.workspace.append_output(f"Extracting frames from {video} at {fps:g} fps ...\n")
+        try:
+            self.processes.start(
+                sys.executable,
+                ["-u", "-m", "backend.preprocessing.run", "--project", str(project),
+                 "--video", video, "--fps", f"{fps:g}"],
+                working_directory=str(Path(__file__).resolve().parents[1]),
+            )
+        except RuntimeError as exc:
+            self._active_task = ""
+            self.workspace.append_output(f"{exc}\n")
 
     def _run_preprocessing(self) -> None:
         project = self.projects.current_project
