@@ -8,6 +8,8 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
+from pathlib import Path
 
 import numpy as np
 
@@ -29,6 +31,14 @@ class EvaluateTestCase(unittest.TestCase):
                               sh_degree=3)
 
 
+class TestReferenceVerdict(EvaluateTestCase):
+    def test_reference_scene_keeps_manual_verdict(self):
+        with mock.patch("optimization.evaluate.REFERENCE_ORIGINAL_SPLATS", 200):
+            original = collect_rows(self.orig, {})[0]
+        self.assertEqual(original["brush_load_status"],
+                         BRUSH_LOAD_STATUS["original"])
+        self.assertNotEqual(original["notes"], "")
+        
 class TestRoundtrip(EvaluateTestCase):
     def test_roundtrip_max_abs_err_known_difference(self):
         other = self.orig_v.copy()
@@ -62,8 +72,8 @@ class TestCollectRows(EvaluateTestCase):
         self.assertEqual(original["size_ratio"], 1.0)
         self.assertEqual(original["processing_time_s"], "n/a")
         self.assertEqual(original["psnr"], QUALITY)
-        self.assertEqual(original["brush_load_status"],
-                         BRUSH_LOAD_STATUS["original"])
+        self.assertEqual(original["brush_load_status"], "not tested")
+        self.assertEqual(original["notes"], "")
 
         self.assertEqual(pruned["gaussians"], 150)
         self.assertGreater(pruned["size_ratio"], 1.0)

@@ -122,6 +122,8 @@ NOTES = {
     "route_b_decoded": "smart default quantized to .npz, decoded back to PLY",
 }
 
+# The hand-written "original" verdict above belongs to the reference scene only.
+REFERENCE_ORIGINAL_SPLATS = 258309
 QUALITY = "not measured"
 NA_NO_REMOVALS = "n/a (no removals)"
 NA_OTHER_LAYOUT = "n/a (layout differs from original)"
@@ -244,7 +246,7 @@ def collect_rows(original_path, variants, times=None, round_trips=None,
     if unknown_rep:
         raise ValueError(
             f"--report for unknown variant(s): {sorted(unknown_rep)}")
-
+    is_reference = len(orig_v) == REFERENCE_ORIGINAL_SPLATS
     rows = [{
         "variant": "original",
         "gaussians": int(len(orig_v)),
@@ -254,11 +256,11 @@ def collect_rows(original_path, variants, times=None, round_trips=None,
         "coverage_proxy": NA_NO_REMOVALS,
         "route_b_roundtrip_max_abs_err": "n/a",
         **{col: "n/a" for col in STAGE_FACT_COLUMNS},
-        "brush_load_status": BRUSH_LOAD_STATUS["original"],
+        "brush_load_status": (BRUSH_LOAD_STATUS["original"] if is_reference else "not tested"),
         "psnr": QUALITY,
         "ssim": QUALITY,
         "fps": QUALITY,
-        "notes": NOTES["original"],
+        "notes": NOTES["original"] if is_reference else "",
     }]
 
     for label, path_str in variants.items():
