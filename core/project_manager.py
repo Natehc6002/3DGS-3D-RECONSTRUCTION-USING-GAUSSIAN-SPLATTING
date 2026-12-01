@@ -7,6 +7,7 @@ from PySide6.QtCore import QObject, Signal
 
 from core.scene_manager import SceneError, SceneManager
 
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}
 
 PROJECT_FOLDERS = (
     "input/images",
@@ -85,5 +86,21 @@ class ProjectManager(QObject):
             return self.scene_manager.register_scene(source, "original").path
         except SceneError as exc:
             raise ProjectError(str(exc)) from exc
+    
+    def image_count(self) -> int:
+        if self.current_project is None:
+            return 0
+        folder = self.current_project / "input" / "images"
+        if not folder.is_dir():
+            return 0
+        return sum(1 for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS)
 
-
+    def training_job_count(self) -> int:
+        if self.current_project is None:
+            return 0
+        log = self.current_project / "logs" / "brush.log"
+        try:
+            text = log.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return 0
+        return sum(1 for line in text.splitlines() if "exit code 0," in line)

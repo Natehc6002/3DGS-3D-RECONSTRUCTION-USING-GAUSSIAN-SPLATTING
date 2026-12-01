@@ -242,6 +242,12 @@ class Workspace(QWidget):
     def set_scene_count(self, count: int) -> None:
         self.metric_values["Scenes"].setText(str(count))
 
+    def set_image_count(self, count: int) -> None:
+        self.metric_values["Images"].setText(str(count))
+
+    def set_training_job_count(self, count: int) -> None:
+        self.metric_values["Training jobs"].setText(str(count))
+
     def append_output(self, text: str) -> None:
         cursor = self.console.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.End)

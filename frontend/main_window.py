@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QSettings
 from PySide6.QtWidgets import (
-    QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QMessageBox, QStackedWidget, QVBoxLayout, QWidget,
     QInputDialog,
 )
@@ -167,6 +167,8 @@ class MainWindow(QMainWindow):
         manager = self.projects.scene_manager
         count = len(manager.discover()) if manager is not None else 0
         self.workspace.set_scene_count(count)
+        self.workspace.set_image_count(self.projects.image_count())
+        self.workspace.set_training_job_count(self.projects.training_job_count())
 
     def _import_scene(self) -> None:
         scene, _ = QFileDialog.getOpenFileName(self, "Import Gaussian scene", "", "PLY scenes (*.ply)")
@@ -290,6 +292,7 @@ class MainWindow(QMainWindow):
         self._active_task = ""
         result_path = self._active_result_path
         self._active_result_path = ""
+        self._refresh_scene_count()
         if task != "training":
             if task == "viewer":
                 self.workspace.set_latest_update("Brush viewer closed.")
@@ -437,6 +440,48 @@ class MainWindow(QMainWindow):
             self._active_result_path = ""
             self.workspace.append_output(f"{exc}\n")
 
+    def _ask_optimization_options(self) -> list[str] | None:
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Optimization options")
+        form = QFormLayout(dialog)
+
+        prune = QCheckBox("Smart prune (remove floaters)")
+        prune.setChecked(True)
+        sh = QComboBox()
+        sh.addItems(["Keep SH degree 3 (no truncation)", "SH degree 2", "SH degree 1", "SH degree 0"])
+        route_b = QCheckBox("Route B: quantize to .npz archive")
+        mirror = QCheckBox("Mirror clip (remove content below floor plane)")
+        needles = QCheckBox("Needle cleanup")
+        normalize = QCheckBox("Normalize (centre + scale)")
+
+        form.addRow(prune)
+        form.addRow("Colour detail:", sh)
+        form.addRow(route_b)
+        form.addRow(mirror)
+        form.addRow(needles)
+        form.addRow(normalize)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return None
+        flags: list[str] = []
+        if not prune.isChecked():
+            flags.append("--no-prune")
+        if sh.currentIndex() > 0:
+            flags += ["--sh-degree", str(3 - sh.currentIndex())]
+        if route_b.isChecked():
+            flags.append("--route-b")
+        if mirror.isChecked():
+            flags.append("--mirror-clip")
+        if needles.isChecked():
+            flags.append("--needle-cleanup")
+        if normalize.isChecked():
+            flags.append("--normalize")
+        return flags
+
     def _optimize_scene(self) -> None:
         project = self.projects.current_project
         if project is None:
@@ -464,6 +509,9 @@ class MainWindow(QMainWindow):
         results_folder = project / "results"
         output_stem = stem
         index = 2
+        extra_flags = self._ask_optimization_options()
+        if extra_flags is None:
+            return
         while (
             (output_folder / f"{output_stem}_smart.ply").exists()
             or (results_folder / f"{output_stem}_pipeline.json").exists()
@@ -482,7 +530,7 @@ class MainWindow(QMainWindow):
                 sys.executable,
                 ["-u", "-m", "optimization.pipeline", "--input", str(scene),
                  "--output-dir", str(project), "--output-stem", output_stem,
-                 "--report-name", report.name],
+                 "--report-name", report.name, *extra_flags],
                 working_directory=str(Path(__file__).resolve().parents[1]),
             )
         except RuntimeError as exc:
@@ -631,6 +679,7 @@ class MainWindow(QMainWindow):
             summary += f" Skipped {len(skipped)} existing file(s) to avoid overwriting."
         self.workspace.append_output(summary + "\n")
         self.workspace.set_latest_update(summary)
+        self._refresh_scene_count()
 
     def _import_video(self) -> None:
         project = self.projects.current_project
